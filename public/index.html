@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MdFetch · 中文网页转 Markdown API</title>
+<meta name="description" content="把任意中文网页转成 LLM-ready 的干净 Markdown。专攻公众号、知乎、掘金、CSDN 等中文站点，海外工具抓不动的，我们抓得动。">
+<style>
+:root{
+  --bg:#0d1117;--surface:#161b22;--surface2:#1c2230;--border:#2a3038;
+  --text:#e6edf3;--muted:#8b949e;--accent:#e5484d;--accent2:#3fb950;
+  --radius:12px;--mono:'SF Mono',ui-monospace,'Cascadia Code',Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;line-height:1.6}
+a{color:var(--accent);text-decoration:none}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--border);padding:16px 0;position:sticky;top:0;background:rgba(13,17,23,.9);backdrop-filter:blur(8px);z-index:10}
+.nav{display:flex;align-items:center;justify-content:space-between}
+.logo{font-weight:600;font-size:18px;display:flex;align-items:center;gap:8px}
+.logo b{color:var(--accent)}
+.nav-links{display:flex;gap:24px;font-size:14px}
+.nav-links a{color:var(--muted)}
+.nav-links a:hover{color:var(--text)}
+.hero{text-align:center;padding:64px 0 40px}
+.hero h1{font-size:42px;font-weight:700;letter-spacing:-1px;line-height:1.2;margin-bottom:16px}
+.hero h1 span{color:var(--accent)}
+.hero p{font-size:18px;color:var(--muted);max-width:640px;margin:0 auto 28px}
+.badges{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:8px}
+.badge{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:13px;color:var(--muted)}
+.badge b{color:var(--accent2)}
+.demo{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin:24px 0}
+.demo-row{display:flex;gap:10px;margin-bottom:16px}
+.demo-row input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px;color:var(--text);font-size:15px;outline:none}
+.demo-row input:focus{border-color:var(--accent)}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:12px 24px;font-size:15px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{opacity:.9}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.samples{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);align-items:center}
+.chip{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:4px 12px;cursor:pointer;color:var(--muted)}
+.chip:hover{border-color:var(--accent);color:var(--text)}
+.result{margin-top:20px;display:none}
+.result.show{display:block}
+.result-meta{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.result-meta b{color:var(--accent2)}
+.md-out{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:16px;max-height:420px;overflow:auto;font-family:var(--mono);font-size:13px;white-space:pre-wrap;word-break:break-word;color:#c9d1d9}
+.out-actions{display:flex;gap:8px;margin-top:12px}
+.out-actions .btn{padding:8px 16px;font-size:13px}
+.warn{background:rgba(210,153,34,.1);border:1px solid rgba(210,153,34,.4);border-radius:8px;padding:10px 14px;font-size:13px;color:#d29922;margin-top:12px}
+.err{background:rgba(229,72,77,.1);border:1px solid rgba(229,72,77,.4);border-radius:8px;padding:12px 14px;color:#ff7b72;font-size:14px;margin-top:12px}
+section{padding:48px 0}
+.section-title{text-align:center;font-size:30px;font-weight:700;margin-bottom:8px}
+.section-sub{text-align:center;color:var(--muted);margin-bottom:36px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
+.card h3{font-size:17px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card p{color:var(--muted);font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent2);display:inline-block}
+.pricing{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.plan{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;text-align:center;position:relative}
+.plan.featured{border-color:var(--accent)}
+.plan-tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:12px;padding:3px 12px;border-radius:12px}
+.plan h3{font-size:18px;margin-bottom:8px}
+.plan .price{font-size:34px;font-weight:700;margin:8px 0}
+.plan .price small{font-size:14px;color:var(--muted);font-weight:400}
+.plan .quota{color:var(--accent2);font-size:15px;margin-bottom:8px}
+.plan .desc{color:var(--muted);font-size:13px;min-height:40px}
+.adapters{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:760px;margin:0 auto}
+.ada{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:8px 16px;font-size:14px}
+.code-block{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;font-family:var(--mono);font-size:13px;overflow-x:auto;color:#c9d1d9;line-height:1.7}
+.code-block .k{color:#ff7b72}.code-block .s{color:#a5d6ff}.code-block .c{color:#8b949e}
+footer{border-top:1px solid var(--border);padding:32px 0;text-align:center;color:var(--muted);font-size:13px}
+.keybox{background:var(--surface2);border:1px dashed var(--accent);border-radius:8px;padding:12px 14px;margin-top:12px;font-family:var(--mono);font-size:13px;display:none;align-items:center;justify-content:space-between;gap:10px}
+.keybox.show{display:flex}
+@media(max-width:820px){.grid,.pricing{grid-template-columns:1fr 1fr}.hero h1{font-size:32px}.demo-row{flex-direction:column}}
+@media(max-width:520px){.grid,.pricing{grid-template-columns:1fr}.nav-links{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <div class="logo"><b>Md</b>Fetch</div>
+    <nav class="nav-links">
+      <a href="#features">能力</a>
+      <a href="#adapters">支持站点</a>
+      <a href="#pricing">定价</a>
+      <a href="#api">API 文档</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <div class="badges">
+      <span class="badge">专为 <b>LLM 喂料</b> 而生</span>
+      <span class="badge"><b>15+</b> 中文站点深度适配</span>
+      <span class="badge">海外工具<b>抓不动</b>的，我们抓得动</span>
+    </div>
+    <h1>把任意<span>中文网页</span><br>转成干净的 Markdown</h1>
+    <p>公众号、知乎、掘金、CSDN 全是反爬 + 登录墙 + 动态渲染，Jina / Firecrawl 束手无策。MdFetch 针对中文互联网正文抽取深度优化，一个 API 喂饱你的 RAG 和 Agent。</p>
+  </div>
+
+  <div class="demo">
+    <div class="demo-row">
+      <input id="urlInput" type="text" placeholder="粘贴一个中文文章链接，例如 https://juejin.cn/post/..." />
+      <button class="btn" id="convertBtn" onclick="doConvert()">转换</button>
+    </div>
+    <div class="samples">
+      <span>试试：</span>
+      <span class="chip" onclick="setUrl('https://www.ruanyifeng.com/blog/2024/01/weekly-issue-286.html')">阮一峰周刊</span>
+      <span class="chip" onclick="setUrl('https://juejin.cn/post/7346021356679675967')">掘金文章</span>
+      <span class="chip" onclick="setUrl('https://www.cnblogs.com/eventhorizon/p/21973620')">博客园</span>
+    </div>
+    <div class="result" id="result">
+      <div class="result-meta" id="resultMeta"></div>
+      <div class="md-out" id="mdOut"></div>
+      <div class="out-actions">
+        <button class="btn" onclick="copyMd()">复制 Markdown</button>
+        <button class="btn btn-ghost" onclick="downloadMd()">下载 .md</button>
+      </div>
+    </div>
+    <div id="errBox"></div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2 class="section-title">为什么不用通用爬虫？</h2>
+    <p class="section-sub">因为通用方案在中文站点上会失败——这正是我们的护城河</p>
+    <div class="grid">
+      <div class="card">
+        <h3><span class="dot"></span>反爬对抗</h3>
+        <p>公众号正文被 visibility:hidden 藏起来，图片藏在 data-src。我们逐站还原，拿到真实内容而非空壳。</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot"></span>中文正文识别</h3>
+        <p>针对每个站点手写选择器 + 文本密度算法双保险，精准剥离广告、导航、"登录后阅读全文"遮罩。</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot"></span>LLM-ready 输出</h3>
+        <p>自动清除 base64 内联图，保留代码块语言标记，附带 token 估算与 frontmatter 元信息，直接喂给模型。</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot"></span>编码自适应</h3>
+        <p>GBK / GB2312 / UTF-8 自动探测解码，老站点乱码问题一并解决。</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot"></span>批量与并发</h3>
+        <p>单次批量最多 20 条，按套餐并发。适合知识库批量导入、Agent 实时抓取两种场景。</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot"></span>合规边界清晰</h3>
+        <p>只做用户主动提供 URL 的单页转换，不镜像、不再分发，内置 SSRF 防护拦截内网地址。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="adapters" style="background:var(--surface)">
+  <div class="wrap">
+    <h2 class="section-title">深度适配的中文站点</h2>
+    <p class="section-sub">这些站点走专用抽取器，标题 / 作者 / 日期 / 正文全部精准命中</p>
+    <div class="adapters" id="adapterList"></div>
+    <p class="section-sub" style="margin-top:24px;margin-bottom:0">其他站点自动走通用语义 + 密度算法兜底</p>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <h2 class="section-title">定价</h2>
+    <p class="section-sub">按次计费，越用越便宜。免费额度足够验证效果</p>
+    <div class="pricing" id="pricingList"></div>
+    <div style="text-align:center;margin-top:28px">
+      <button class="btn" onclick="signup()">免费获取 API Key（100 次/月）</button>
+      <div class="keybox" id="keyBox">
+        <span>你的 Key：<b id="newKey"></b></span>
+        <button class="btn btn-ghost" style="padding:6px 14px;font-size:12px" onclick="copyKey()">复制</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="api" style="background:var(--surface)">
+  <div class="wrap">
+    <h2 class="section-title">API 文档</h2>
+    <p class="section-sub">一个 POST 请求，返回干净 Markdown</p>
+    <div class="code-block"><span class="c"># 单页转换</span>
+<span class="k">POST</span> /v1/convert
+<span class="c"># Header: X-API-Key: 你的key</span>
+{ <span class="s">"url"</span>: <span class="s">"https://juejin.cn/post/xxx"</span> }
+
+<span class="c"># curl 示例</span>
+curl -X POST https://api.mdfetch.cn/v1/convert \
+  -H <span class="s">"X-API-Key: mk_xxx"</span> \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"url":"https://juejin.cn/post/xxx"}'</span>
+
+<span class="c"># 返回</span>
+{
+  <span class="s">"success"</span>: true,
+  <span class="s">"title"</span>: <span class="s">"文章标题"</span>,
+  <span class="s">"markdown"</span>: <span class="s">"# 文章标题\n\n正文..."</span>,
+  <span class="s">"stats"</span>: { <span class="s">"words"</span>: 5948, <span class="s">"estimatedTokens"</span>: 3459 },
+  <span class="s">"adapter"</span>: <span class="s">"掘金"</span>,
+  <span class="s">"quota"</span>: { <span class="s">"remaining"</span>: 99 }
+}
+
+<span class="c"># 批量（最多 20 条）</span>
+<span class="k">POST</span> /v1/batch
+{ <span class="s">"urls"</span>: [<span class="s">"url1"</span>, <span class="s">"url2"</span>] }</div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>MdFetch · 中文网页转 Markdown API　|　只做单页转换，不镜像不再分发，请遵守目标站点 robots 与版权规定</p>
+    <p style="margin-top:8px">演示环境 · 数据仅存本地</p>
+  </div>
+</footer>
+
+<script>
+let lastMd = '';
+let lastTitle = '';
+const API = '';
+
+function setUrl(u){ document.getElementById('urlInput').value = u; }
+
+async function doConvert(){
+  const url = document.getElementById('urlInput').value.trim();
+  const btn = document.getElementById('convertBtn');
+  const errBox = document.getElementById('errBox');
+  const result = document.getElementById('result');
+  errBox.innerHTML=''; 
+  if(!url){ errBox.innerHTML='<div class="err">请先输入一个链接</div>'; return; }
+  btn.disabled = true; btn.textContent = '转换中...';
+  try{
+    const key = localStorage.getItem('mdfetch_key') || 'demo';
+    const res = await fetch(API + '/v1/convert', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-API-Key':key},
+      body: JSON.stringify({url})
+    });
+    const data = await res.json();
+    if(!data.success){
+      errBox.innerHTML = '<div class="err">'+ (data.message||data.error) +'</div>';
+      result.classList.remove('show');
+      return;
+    }
+    lastMd = data.markdown; lastTitle = data.title || 'output';
+    document.getElementById('mdOut').textContent = data.markdown;
+    const s = data.stats||{};
+    let meta = '<span>策略: <b>'+(data.adapter||data.strategy)+'</b></span>'
+      +'<span>字数: <b>'+s.words+'</b></span>'
+      +'<span>图片: <b>'+(s.images||0)+'</b></span>'
+      +'<span>预估 tokens: <b>'+(s.estimatedTokens||0)+'</b></span>'
+      +'<span>耗时: <b>'+data.elapsedMs+'ms</b></span>'
+      +'<span>剩余额度: <b>'+(data.quota?data.quota.remaining:'-')+'</b></span>';
+    document.getElementById('resultMeta').innerHTML = meta;
+    result.classList.add('show');
+    if(data.warnings && data.warnings.length){
+      errBox.innerHTML = '<div class="warn">'+ data.warnings.join('<br>') +'</div>';
+    }
+  }catch(e){
+    errBox.innerHTML = '<div class="err">请求失败：'+e.message+'</div>';
+  }finally{
+    btn.disabled=false; btn.textContent='转换';
+  }
+}
+
+function copyMd(){ navigator.clipboard.writeText(lastMd); const b=event.target; const t=b.textContent; b.textContent='已复制'; setTimeout(()=>b.textContent=t,1500); }
+function downloadMd(){
+  const blob = new Blob([lastMd],{type:'text/markdown'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=(lastTitle||'output').replace(/[\\/:*?"<>|]/g,'_')+'.md'; a.click();
+}
+
+async function signup(){
+  try{
+    const res = await fetch(API+'/v1/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label:'web'})});
+    const data = await res.json();
+    localStorage.setItem('mdfetch_key', data.key);
+    document.getElementById('newKey').textContent = data.key;
+    document.getElementById('keyBox').classList.add('show');
+  }catch(e){ alert('获取失败：'+e.message); }
+}
+function copyKey(){ navigator.clipboard.writeText(document.getElementById('newKey').textContent); }
+
+async function loadMeta(){
+  try{
+    const [p,a] = await Promise.all([
+      fetch(API+'/v1/plans').then(r=>r.json()),
+      fetch(API+'/v1/adapters').then(r=>r.json())
+    ]);
+    const order=['free','starter','pro','business'];
+    document.getElementById('pricingList').innerHTML = order.map(k=>{
+      const pl=p.plans[k]; const feat = k==='pro'?' featured':'';
+      return '<div class="plan'+feat+'">'+(k==='pro'?'<span class="plan-tag">最热门</span>':'')
+        +'<h3>'+pl.name+'</h3>'
+        +'<div class="price">¥'+pl.price+'<small>/月</small></div>'
+        +'<div class="quota">'+pl.quota.toLocaleString()+' 次/月</div>'
+        +'<div class="desc">'+pl.desc+'</div></div>';
+    }).join('');
+    document.getElementById('adapterList').innerHTML = a.adapters.map(x=>'<span class="ada">'+x.name+'</span>').join('');
+  }catch(e){ console.error(e); }
+}
+loadMeta();
+document.getElementById('urlInput').addEventListener('keydown',e=>{if(e.key==='Enter')doConvert();});
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# 依赖
+node_modules/
+
+# 运行时生成的数据（API Key、用量、计费）
+data/
+billing.json
+
+# 本地环境
+.env
+*.log
+
+# 项目记忆（不入库）
+.workbuddy/
+
+# 系统
+.DS_Store
+Thumbs.db
